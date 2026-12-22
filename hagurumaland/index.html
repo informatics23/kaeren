@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>はぐるまランド</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 子どもと先生の工作机。やさしく楽しく、でも道具としてきちんと動く
+   IDEA: 木の歯車遊園地を、3Dプリントの部品で作って机の上で回す
+   PICTURE: 主役は動く遊園地。ドラッグで好きな角度から見て、ハンドルを手で回せる
+   COLOUR and TYPE: 木の机のベージュ地、乗り物ごとの色がアクセント。丸ゴシック
+   LAYOUT: タイトル → 大きな3D → 押す位置が変わらない操作 → 乗り物と歯車の説明 → 印刷と組み立て */
+:root{color-scheme:light dark;--bg:light-dark(#f4ecdf,#1f1a16);--ink:light-dark(#2a211b,#f3eadf);--sub:light-dark(#6b5b4d,#bfae9c);
+--card:light-dark(#fffaf2,#2b241f);--line:light-dark(#e2d5c2,#3d342c);--accent:#e2553f;--blue:#2f7fc1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip;word-break:auto-phrase;line-break:strict}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4.4vw,44px);line-height:1.1;margin:0 0 6px;font-weight:800}
+h2{font-size:clamp(22px,3vw,30px);line-height:1.15;margin:8px 0 8px;font-weight:800}
+h3{font-size:18px;margin:22px 0 8px}
+.lead{margin:0;color:var(--sub);max-width:42em}
+.stage{position:relative;height:min(70vh,660px);min-height:360px;border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hint{position:absolute;left:14px;bottom:12px;font-size:13px;color:var(--sub);background:color-mix(in srgb,var(--card) 80%,transparent);padding:4px 10px;border-radius:99px;pointer-events:none;max-width:calc(100% - 28px)}
+.loading{position:absolute;inset:0;z-index:5;background:var(--card);display:grid;place-items:center;color:var(--sub);text-align:center;padding:20px}
+.ctrl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:'btns speed dial' 'grid grid grid';gap:12px 18px;align-items:center;margin-top:6px}
+@media(min-width:861px){.ctrl .dial{margin-top:-66px}}
+@media(max-width:860px){.ctrl{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'btns dial' 'speed speed' 'grid grid'}.ctrl .btns{grid-template-columns:1fr 1fr;width:100%}}
+.speed{white-space:nowrap}
+.ctrl .btns{grid-area:btns;align-self:end}.ctrl .speed{grid-area:speed;align-self:end}.ctrl .dial{grid-area:dial;justify-self:end;align-self:end}.ctrl .dialbox{grid-area:grid}
+.dialbox{display:flex;align-items:center;gap:12px;grid-column:1/-1}
+.dial{width:112px;height:112px;flex:none;touch-action:none;cursor:grab;border-radius:50%}
+.dial:active{cursor:grabbing}
+.dial svg{width:100%;height:100%;display:block}
+.d-rim{fill:var(--card);stroke:var(--line);stroke-width:3}
+.d-arm{fill:#e2553f}.d-knob{fill:#e2553f;stroke:#fff;stroke-width:2}.d-hub{fill:#b8402e}
+.dialtxt{margin:0;font-size:14px;color:var(--sub);max-width:22em}
+button{font:inherit;font-size:15px;min-height:44px;border:0;background:transparent;color:var(--ink);cursor:pointer;padding:0 10px}
+button:focus-visible,input:focus-visible,.dial:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btns{display:inline-grid;grid-template-columns:repeat(4,7.5em);gap:8px}
+.btns button{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.btns button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.speed{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--sub)}
+.speed input{flex:1;max-width:260px;height:44px;accent-color:var(--accent)}
+.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:4px}
+.part{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.part h3{margin:0 0 2px;font-size:17px;display:flex;gap:8px;align-items:center}
+.part .kind{display:inline-block;font-size:13px;font-weight:800;color:#fff;background:var(--blue);border-radius:99px;padding:1px 10px;margin:2px 0 6px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.part p{margin:0;font-size:15px;color:var(--sub)}
+.ph{display:inline-block}
+.note{font-size:13px;color:var(--sub);margin-top:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:15px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--sub);font-weight:500}
+td.n{text-align:right;white-space:nowrap}
+td.f{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+.steps{padding-left:1.4em;margin:0;max-width:46em}.steps li{margin:6px 0}
+@media(max-width:700px){.dialbox{justify-content:center}.stage{height:58vh}.ctrl{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'btns dial' 'speed speed' 'grid grid'}.btns{grid-template-columns:1fr 1fr;width:100%}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 12px;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7em;color:var(--sub)}}
+@media(prefers-reduced-motion:reduce){.hint{display:none}}
+.viewbar{display:grid;grid-template-columns:5em minmax(0,18em) 5em 7em;gap:8px;align-items:center;margin:12px 0 4px}
+#asm{word-break:keep-all;line-height:1.25;padding:2px 10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;font-weight:700}
+#asm:active:not(:disabled){transform:translateY(1px)}
+#asm[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+#asm:disabled{color:var(--sub);cursor:default;font-weight:400;opacity:.7}
+@media (max-width:600px){.viewbar{grid-template-columns:4.5em minmax(0,1fr) 4.5em}#asm{grid-column:1/-1}}
+.viewbar button{min-height:44px}
+.vlab{display:flex;align-items:center;gap:8px;font-weight:700}
+.vlab{position:relative}
+.vlab select{flex:1;min-height:44px;font:inherit;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 30px 0 10px;-webkit-appearance:none;appearance:none}
+.vlab::after{content:"▼";position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--sub);pointer-events:none}
+.vdesc{margin:6px 0 4px;max-width:46em}
+.ctag{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;color:#fff;vertical-align:middle}
+.ctag.v5{background:#2f7fc1}.ctag.rd{background:#e67e22}.ctag.nw{background:#16a085}
+.stlsum{gap:6px 18px;font-size:15px}
+td.fn{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;word-break:break-all}
+.plates{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:8px 0 18px}
+.plate{margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.plate figcaption{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:15px}
+.plate .sub,.colh .sub{color:var(--sub);font-size:13px;font-weight:400}
+.plate svg{display:block;width:100%;height:auto;margin:6px 0}
+.plate .bed{fill:light-dark(#f6efe3,#2b2520);stroke:var(--line)}
+.plate .pp{stroke:var(--ink);stroke-width:.6}
+.plate .pl{font-size:13px;color:var(--sub);margin:0;line-height:1.6}
+.plate .x{color:var(--ink);font-weight:700;margin-left:1px}
+.colh{display:flex;align-items:center;gap:8px;margin:16px 0 4px;font-size:17px}
+.swatch{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--ink);flex:none}
+.ctag.sm{font-size:10px;padding:1px 6px;margin-left:3px}
+.pstage{position:relative;height:440px;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;margin-top:6px}
+.pstage canvas{display:block;width:100%;height:100%}
+.ploading{position:absolute;inset:0;display:grid;place-items:center;color:var(--sub)}
+.pinfo{margin:8px 0 14px;font-size:15px}
+.pinfo .x{font-weight:700}
+.wt td .swatch{display:inline-block;vertical-align:middle;width:16px;height:16px;margin-right:8px}
+.wt tr.tot td{font-weight:800;border-top:2px solid var(--line)}
+.note{font-size:14px;color:var(--sub)}
+.plate{cursor:pointer}
+.dl{display:inline-block;margin-top:6px;padding:8px 14px;border-radius:12px;background:var(--accent);color:#fff;font-weight:700;text-decoration:none}
+.dl.sm{margin:0 0 0 auto;padding:2px 10px;font-size:12px;border-radius:999px}
+.steps{padding-left:1.4em;line-height:1.8}
+.glmsg{display:flex;flex-direction:column;gap:10px;align-items:center;max-width:440px;margin:auto;text-align:center;line-height:1.7;padding:16px}
+.glmsg span{font-size:14px;word-break:keep-all;overflow-wrap:anywhere}
+.glmsg button{font:inherit;padding:8px 20px;border-radius:999px;border:1px solid #c9b79f;background:#fff;cursor:pointer}
+.vdesc .bomh{margin:10px 0 4px;font-size:14px}
+.bom .fn{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
+.bom .sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0003;margin-right:5px;vertical-align:-1px}
+.bom tfoot td{font-weight:700;border-top:2px solid #0002}
+.vdesc{max-width:none}
+.asmbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 6px}
+.asmbar button{min-height:44px;min-width:11em}
+.asmnote{color:var(--sub);font-size:13px}
+.asmcap{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);background:#fffffff0;border:1px solid #0001;border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.5;box-shadow:0 2px 8px #0002;z-index:3;word-break:keep-all;overflow-wrap:anywhere}
+.asmcap b{font-size:16px}
+.asmcap .step{color:var(--sub);font-size:12px;display:block}
+.d-rim{fill:#f1e6d2!important;stroke:#c9b79a!important}.d-arm{fill:#fff!important;stroke:#a8957a;stroke-width:1.5}.d-knob{fill:#fff!important;stroke:#a8957a!important;stroke-width:2}.d-hub{fill:#c9b79a!important}
+.dial{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20fill%3D%22%235a3e2b%22%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%229%22%20y%3D%223%22%20width%3D%224%22%20height%3D%2219%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%2213%22%20y%3D%222%22%20width%3D%224%22%20height%3D%2220%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%2217%22%20y%3D%223%22%20width%3D%224%22%20height%3D%2219%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%2221%22%20y%3D%225%22%20width%3D%224%22%20height%3D%2217%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%223%22%20y%3D%2213%22%20width%3D%229%22%20height%3D%224.5%22%20rx%3D%222.2%22%20transform%3D%22rotate%2840%207.5%2015%29%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%228%22%20y%3D%2214%22%20width%3D%2218%22%20height%3D%2214%22%20rx%3D%226%22/%3E%3C/g%3E%3Cg%20fill%3D%22%23f1e6d2%22%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%224%22%20height%3D%2219%22%20rx%3D%222%22/%3E%3Crect%20x%3D%2213%22%20y%3D%222%22%20width%3D%224%22%20height%3D%2220%22%20rx%3D%222%22/%3E%3Crect%20x%3D%2217%22%20y%3D%223%22%20width%3D%224%22%20height%3D%2219%22%20rx%3D%222%22/%3E%3Crect%20x%3D%2221%22%20y%3D%225%22%20width%3D%224%22%20height%3D%2217%22%20rx%3D%222%22/%3E%3Crect%20x%3D%223%22%20y%3D%2213%22%20width%3D%229%22%20height%3D%224.5%22%20rx%3D%222.2%22%20transform%3D%22rotate%2840%207.5%2015%29%22/%3E%3Crect%20x%3D%228%22%20y%3D%2214%22%20width%3D%2218%22%20height%3D%2214%22%20rx%3D%226%22/%3E%3C/g%3E%3Cg%20stroke%3D%22%23a8957a%22%20stroke-width%3D%221%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M13%207%20V17%20M17%207%20V17%20M21%208%20V17%22/%3E%3C/g%3E%3C/svg%3E") 16 16, grab!important}.dial:active{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20fill%3D%22%235a3e2b%22%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%229%22%20y%3D%229%22%20width%3D%224%22%20height%3D%2213%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%2213%22%20y%3D%228%22%20width%3D%224%22%20height%3D%2214%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%2217%22%20y%3D%229%22%20width%3D%224%22%20height%3D%2213%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%2221%22%20y%3D%2211%22%20width%3D%224%22%20height%3D%2211%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%223%22%20y%3D%2213%22%20width%3D%229%22%20height%3D%224.5%22%20rx%3D%222.2%22%20transform%3D%22rotate%2840%207.5%2015%29%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%228%22%20y%3D%2214%22%20width%3D%2218%22%20height%3D%2214%22%20rx%3D%226%22/%3E%3C/g%3E%3Cg%20fill%3D%22%23f1e6d2%22%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%224%22%20height%3D%2213%22%20rx%3D%222%22/%3E%3Crect%20x%3D%2213%22%20y%3D%228%22%20width%3D%224%22%20height%3D%2214%22%20rx%3D%222%22/%3E%3Crect%20x%3D%2217%22%20y%3D%229%22%20width%3D%224%22%20height%3D%2213%22%20rx%3D%222%22/%3E%3Crect%20x%3D%2221%22%20y%3D%2211%22%20width%3D%224%22%20height%3D%2211%22%20rx%3D%222%22/%3E%3Crect%20x%3D%223%22%20y%3D%2213%22%20width%3D%229%22%20height%3D%224.5%22%20rx%3D%222.2%22%20transform%3D%22rotate%2840%207.5%2015%29%22/%3E%3Crect%20x%3D%228%22%20y%3D%2214%22%20width%3D%2218%22%20height%3D%2214%22%20rx%3D%226%22/%3E%3C/g%3E%3Cg%20stroke%3D%22%23a8957a%22%20stroke-width%3D%221%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M13%2013%20V17%20M17%2013%20V17%20M21%2014%20V17%22/%3E%3C/g%3E%3C/svg%3E") 16 16, grabbing!important}
+</style>
+<style>
+/* VOICE: 机の上の 歯車あそび。説明より さわって わかる
+   LAYOUT: タイトル → 3D → 回す ボタン（位置は 動かない）→ ボードを 置く 地図と 乗り物の 一覧 */
+.play-top{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+.status{position:absolute;right:12px;top:12px;z-index:3;background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:14px;line-height:1.5;max-width:calc(100% - 24px)}
+.status b{color:var(--accent)}
+.build{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px;margin-top:16px}
+@media(max-width:860px){.build{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.panel h2{font-size:20px;margin:0 0 8px}
+.map{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.map button{aspect-ratio:1;min-height:0;border-radius:10px;border:2px dashed var(--line);background:transparent;color:var(--sub);font:inherit;font-size:12.5px;flex-direction:column;line-height:1.25;padding:2px;cursor:pointer;word-break:keep-all;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center;text-align:center;position:relative}
+.map button.on{border-style:solid;color:var(--ink);background:var(--bg)}
+.map button.on.run::after{content:"↻";position:absolute;right:4px;top:2px;font-size:13px;color:var(--accent)}
+.map button.on.stop{opacity:.75}
+.map button.on.stop::after{content:"・";position:absolute;right:5px;top:0;color:var(--sub)}
+.map button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:1px}
+.map button .crk{position:absolute;left:4px;top:2px;font-size:12px;color:var(--accent)}
+.maptools{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.maptools button{min-height:44px;padding:4px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.maptools button:disabled{opacity:.45;cursor:default}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.4em,1fr));gap:8px}
+.pal button{min-height:54px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px;line-height:1.3;cursor:pointer;padding:4px 6px;word-break:keep-all;overflow-wrap:anywhere;display:flex;gap:6px;align-items:center;justify-content:center}
+.pal button .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.pal button.used{background:var(--bg);color:var(--sub)}
+.pal button.used::after{content:"✓";color:var(--accent);font-weight:800}
+.note{color:var(--sub);font-size:14px;margin:8px 0 0}
+.ctrl .dial{margin-top:0!important}
+header.band.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 28px;max-width:none;padding-top:14px;padding-bottom:10px}
+header.band.top h1{font-size:clamp(44px,6.4vw,76px);margin:0;line-height:1.05}
+header.band.top .lead{margin:0;font-size:clamp(15px,1.5vw,18px);line-height:1.6}
+main.band.playgrid{max-width:none;padding-bottom:16px}
+#status,#hint{display:none!important}
+html{-webkit-text-size-adjust:100%}
+button,.dial,#stage,.pal{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#stage,.pal,.dialwrap,h1{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#stage canvas,.dial{touch-action:none}
+@media(min-width:700px) and (max-width:860px){.playgrid{grid-template-columns:minmax(0,1fr) 232px!important} .side{height:max(380px,calc(100dvh - 150px))!important} .side .pal{max-height:none!important;flex:1 1 auto!important} .playgrid .stage{height:max(380px,calc(100dvh - 150px))!important}}
+.ctrl{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:'btns dial' 'speed dial'!important;row-gap:8px!important}
+.ctrl .speed{width:100%}
+.ctrl .speed input{max-width:none!important;width:100%}
+.ctrl .btns{grid-template-columns:repeat(3,7.5em)}
+.dialwrap{position:absolute;right:14px;bottom:12px;z-index:4;padding:0 30px 14px 0}
+.dialwrap .dial{grid-area:auto}
+.hbtn{position:absolute;right:0;bottom:0;font-size:14px;color:var(--sub);pointer-events:none}
+@media(max-width:860px){.ctrl .btns{grid-template-columns:1fr 1fr}}
+.playgrid .stage{height:max(380px,calc(100dvh - 150px))}
+.side{display:flex;flex-direction:column;height:max(380px,calc(100dvh - 150px));box-sizing:border-box}
+.side h2{flex:none}
+.side .pal{flex:1 1 auto;min-height:0;max-height:none!important}
+.side .note,.side .maptools{flex:none}
+@media(max-width:699px){.side{height:auto} .side .pal{max-height:300px!important;flex:none} .playgrid .stage{height:62vh;min-height:340px}}
+.playgrid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;align-items:start}
+@media(max-width:699px){.playgrid{grid-template-columns:1fr}}
+.leftcol{min-width:0}
+.side .pal{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow-y:auto;padding:2px 6px 2px 2px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overscroll-behavior:contain}
+.side .pal button{justify-content:flex-start;min-height:48px;flex:none;padding:4px 10px;white-space:nowrap}
+@media(max-width:1000px){.side .pal button{font-size:14px}}
+.side .pal button .nm{flex:1;text-align:left}
+.side .pal button .cnt{flex:none;color:var(--accent);font-weight:800;min-width:2em;text-align:right}
+.side .pal button::before{content:none}
+@media(max-width:699px){.side .pal{max-height:300px}}
+#map[hidden]{display:none!important}
+h1.rainbow{font-weight:900;letter-spacing:.02em;text-shadow:3px 0px 0 #fff,-3px 0px 0 #fff,0px 3px 0 #fff,0px -3px 0 #fff,2px 2px 0 #fff,-2px 2px 0 #fff,2px -2px 0 #fff,-2px -2px 0 #fff,0 4px 4px rgba(80,50,20,.25)}
+.map button .ph{display:block}
+.toggle{white-space:nowrap;display:inline-flex;gap:6px;align-items:center;font-size:15px;color:var(--sub);cursor:pointer;min-height:44px}
+.toggle input{width:20px;height:20px;accent-color:var(--accent)}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1 class="rainbow"><span class="ph"><span style="color:#ff4b4b">は</span><span style="color:#ff9f1a">ぐ</span><span style="color:#ffd21f">る</span><span style="color:#3ccf5a">ま</span></span><span class="ph"><span style="color:#1fb5ff">ラ</span><span style="color:#4f7bff">ン</span><span style="color:#b25cff">ド</span></span></h1>
+  <p class="lead"><span class="ph">のりものを&nbsp;</span><span class="ph">えらんで&nbsp;</span><span class="ph">ハンドルを&nbsp;</span><span class="ph">まわそう。</span><br><span class="ph">となりに&nbsp;</span><span class="ph">べつの&nbsp;</span><span class="ph">のりものを&nbsp;</span><span class="ph">おくと、</span><span class="ph">いっしょに&nbsp;</span><span class="ph">うごくよ。</span></p>
+</header>
+<main class="band playgrid" style="padding-top:0">
+  <div class="leftcol">
+  <div class="stage" id="stage">
+    <div class="loading" id="loading">3Dを<wbr>よみこみちゅう…</div>
+    <div class="status jp" id="status"></div>
+    <div class="hint jp" id="hint"></div>
+    <div class="dialwrap"><div class="dial" id="dial" role="slider" tabindex="0" aria-label="ハンドル。ドラッグで まわす" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="46" class="d-rim"/>
+          <g id="dialArm"><rect x="46" y="12" width="8" height="40" rx="4" class="d-arm"/><circle cx="50" cy="18" r="11" class="d-knob"/></g>
+          <circle cx="50" cy="50" r="7" class="d-hub"/>
+        </svg>
+      </div><span class="hbtn" aria-hidden="true">ハンドル</span></div>
+  </div>
+  <div hidden><button id="play"></button><button id="rev"></button><button id="mvcrank"></button><input id="spd" type="range" min="0.1" max="2" step="0.05" value="0.6"></div>
+  </div>
+  <aside class="panel side">
+    <h2>のりものを<wbr>えらぶ</h2>
+    <div class="pal" id="pal"></div>
+    <div class="maptools"><button id="rm" disabled>このボードを<wbr>はずす</button><button id="clear">ぜんぶ<wbr>はずす</button></div>
+    <div class="map" id="map" hidden></div>
+  </aside>
+</main>
+<script src="three.min.js"></script>
+<script src="OrbitControls.js"></script>
+<script>
+window.GL_OK = (() => { try { for (const t of ["webgl2", "webgl", "experimental-webgl"]) { const c = document.createElement("canvas"), g = c.getContext(t); if (g) { const x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); return true; } } return false; } catch (e) { return false; } })();
+window.GL_MSG = (l, lost) => { if (!l) return; l.innerHTML = '<div class="glmsg"><b>' + (lost ? "3D表示が<wbr>止まりました" : "3D表示（WebGL）を<wbr>開けませんでした") + '</b><span>ほかの<wbr>3Dのタブを<wbr>閉じてから、<wbr>下のボタンを<wbr>おしてください。<wbr>それでも<wbr>だめなときは、<wbr>ブラウザを<wbr>いったん<wbr>終了して<wbr>開き直すか、<wbr>ブラウザの<wbr>設定で<wbr>「ハードウェア<wbr>アクセラレーション」を<wbr>オンに<wbr>してください。</span><button type="button" onclick="location.reload()">もう一度<wbr>ためす</button></div>'; l.style.display = ""; };
+
+</script>
+<script>
+const NAMES = {train: "きしゃ", coaster: "バイキング", flume: "きゅうりゅうすべり", flyer: "ひこうとう", swing: "くうちゅうブランコ", kart: "ゴーカート", octo: "オクトパス", cups: "コーヒーカップ", ferris: "かんらんしゃ", carousel: "メリーゴーラウンド", ff: "フリーフォール", mono: "サイクルモノレール"};
+const phr = t => t.split("<wbr>").map(x => `<span class="ph">${x}</span>`).join("");
+
+document.querySelectorAll(".jp, h1, h2, .lead, .note, button, .toggle").forEach(el => { if (el.innerHTML.includes("<wbr>") && !el.querySelector("svg, input")) el.innerHTML = phr(el.innerHTML); });
+const TCOLS = {ferris: "#2f7fc1", ff: "#d63031", flyer: "#f5c518", swing: "#2ecc71", cups: "#d63031", flume: "#2f7fc1", carousel: "#f5c518", octo: "#2f7fc1", kart: "#2ecc71", coaster: "#8e6e53", train: "#8e6e53", mono: "#2ecc71"};
+const LIST = ["ferris", "ff", "flyer", "swing", "cups", "flume", "carousel", "octo", "kart", "coaster", "train", "mono"];
+const COLS = 9, ROWS = 7, CENTER = 31, SLOT = [...Array(COLS * ROWS)].map((_, i) => [(i % COLS - 4) * 153, (3 - Math.floor(i / COLS)) * 153]);
+let slots = Array(COLS * ROWS).fill(null), selSlot = CENTER, SLOT_OF = [];
+let POS = [], order = [], sel = -1, view = null, fitCam = () => {};
+const REST = {};
+const D4E = [[153, 0], [0, 153], [-153, 0], [0, -153]];
+function computeFree() { const F = [];
+  POS.forEach((p, i) => D4E.forEach(([dx, dy], k) => { if (!POS.some(q => Math.abs(q[0] - p[0] - dx) < 1 && Math.abs(q[1] - p[1] - dy) < 1)) F.push({i, k}); }));
+  return F; }
+let FREE = [], crk = {i: 0, k: 3}, crkName = null;
+function relayout() {
+  POS = []; order = []; SLOT_OF = [];
+  slots.forEach((n, s) => { if (n) { POS.push(SLOT[s]); order.push(n); SLOT_OF.push(s); } });
+  FREE = computeFree();
+  // ハンドルは 同じ 乗り物の 同じ ふちに できるだけ のこす
+  let i = order.indexOf(crkName);
+  if (i < 0) { i = 0; crkName = order[0] || null; }
+  const keep = FREE.find(f => f.i === i && f.k === crk.k0) || FREE.find(f => f.i === i && f.k === 3) || FREE.find(f => f.i === i) || FREE[0];
+  if (keep) { crk = {i: keep.i, k: keep.k}; crk.k0 = keep.k; crkName = order[keep.i]; }
+  placeTiles(); drawUI(); if (window.fitBoards) window.fitBoards(); if (window.markSlot) window.markSlot();
+}
+const BASE = n => String(n).split("~")[0];
+const ADJ = s0 => [s0 + 1, s0 - 1, s0 - COLS, s0 + COLS].filter(t => t >= 0 && t < COLS * ROWS && (Math.abs((t % COLS) - (s0 % COLS)) <= 1));
+const CANDS = () => { const c = new Set(); slots.forEach((x, s0) => { if (x) ADJ(s0).forEach(t => { if (!slots[t]) c.add(t); }); }); if (!slots.some(Boolean)) c.add(CENTER); return [...c]; };
+let nextId = 0;
+const mapEl = document.getElementById("map"), palEl = document.getElementById("pal"), rmBtn = document.getElementById("rm");
+function drawUI() {
+  const conn = window.CONN || [];
+  mapEl.innerHTML = slots.map((n, s) => {
+    const i = SLOT_OF.indexOf(s), on = !!n, run = on && conn[i], isC = on && order[crk.i] === n;
+    return `<button data-s="${s}" class="${on ? "on " + (run ? "run" : "stop") : ""}" aria-pressed="${s === selSlot}" aria-label="${on ? NAMES[BASE(n)] : "あいている マス"}">${isC ? '<span class="crk">●</span>' : ""}${on ? phr(SHORT[BASE(n)] || NAMES[BASE(n)]) : "＋"}</button>`;
+  }).join("");
+  palEl.innerHTML = LIST.map(n => { const c = slots.filter(x => x && BASE(x) === n).length;
+    return `<button data-n="${n}"><span class="dot" style="background:${TCOLS[n]}"></span><span class="nm">${NAMES[n]}</span><span class="cnt">${c ? "×" + c : ""}</span></button>`; }).join("");
+  rmBtn.disabled = !slots[selSlot];
+  const nOn = order.length, nRun = conn.filter(Boolean).length;
+  document.getElementById("status").innerHTML = nOn ? phr(`ボード<wbr>${nOn}枚・<wbr>回っている<wbr><b>${nRun}枚</b>`) : phr("のりものを<wbr>えらんでね");
+  document.getElementById("hint").innerHTML = phr(nOn ? "赤い<wbr>ハンドルを<wbr>ドラッグで<wbr>回す・<wbr>ボードを<wbr>タップで<wbr>えらぶ" : "まず<wbr>乗り物を<wbr>1つ<wbr>えらぼう");
+}
+const BRK = {ff: "フリー<wbr>フォール", cups: "コーヒー<wbr>カップ", carousel: "メリー<wbr>ゴー<wbr>ラウンド", mono: "サイクル<wbr>モノレール", swing: "空中<wbr>ブランコ", flume: "急流<wbr>すべり"};
+const SHORT = {ff: "フリー<wbr>フォール", cups: "コーヒー<wbr>カップ", carousel: "メリー<wbr>ゴー<wbr>ラウンド", mono: "モノ<wbr>レール", swing: "ブランコ", flume: "急流<wbr>すべり", kart: "ゴー<wbr>カート", octo: "オクト<wbr>パス", coaster: "バイ<wbr>キング"};
+let userPicked = false;
+// おいてある マスを えらんでから べつの マスを おすと いれかえ（あいていれば いどう）
+function clickSlot(si) {
+  if (!(slots[si] || CANDS().includes(si))) return;
+  if (userPicked && slots[selSlot] && si !== selSlot) {
+    const t = slots[si]; slots[si] = slots[selSlot]; slots[selSlot] = t;
+    userPicked = false; relayout(); const c = CANDS(); if (c.length) pickSlot(c.includes(selSlot) ? selSlot : c[0], true); return;
+  }
+  pickSlot(si);
+}
+function pickSlot(s, auto) { selSlot = s; userPicked = !auto; drawUI(); if (window.markSlot) window.markSlot(); }
+mapEl.addEventListener("click", e => { const b = e.target.closest("button"); if (b) pickSlot(Number(b.dataset.s)); });
+palEl.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return; const n = b.dataset.n;
+  if (slots[selSlot] && slots.every(Boolean)) return;
+  const id = n + "~" + (++nextId); if (window.ensureTile) window.ensureTile(id);
+  slots[selSlot] = id; if (!crkName) crkName = id;
+  // 次は となりの あいた マスを えらんでおく（なければ ほかの ボードの となり）
+  const adj = s0 => [s0 + 1, s0 - 1, s0 - COLS, s0 + COLS].filter(t => t >= 0 && t < slots.length && !slots[t] && (Math.abs((t % COLS) - (s0 % COLS)) <= 1));
+  let nb = adj(selSlot); if (!nb.length) slots.forEach((x, s0) => { if (x && !nb.length) nb = adj(s0); });
+  const sp = palEl.scrollTop; relayout(); palEl.scrollTop = sp; if (nb.length) pickSlot(nb[0], true); else userPicked = false; if (window.fitBoards) window.fitBoards();
+});
+rmBtn.addEventListener("click", () => { slots[selSlot] = null; relayout(); });
+document.getElementById("clear").addEventListener("click", () => { slots = slots.map(() => null); crkName = null; selSlot = CENTER; userPicked = false; relayout(); });
+let applyOnlyMoving = () => {};
+let highlight = () => {}, placeTiles = () => {};
+if (window.THREE && THREE.OrbitControls && window.GL_OK) {
+const stage = document.getElementById("stage");
+let renderer; try { renderer = new THREE.WebGLRenderer({antialias: true}); } catch (e) { renderer = new THREE.WebGLRenderer({antialias: false, powerPreference: "low-power"}); }
+renderer.domElement.addEventListener("webglcontextlost", e => { e.preventDefault(); GL_MSG(document.getElementById("loading"), true); });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, 1, 2, 4000); camera.up.set(0, 0, 1);
+camera.position.set(160, -920, 700);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+fitCam = () => {
+  if (view) { camera.position.set(120, -300, 230); controls.target.set(0, 0, 40); }
+  else { camera.position.set(160, -920, 700); controls.target.set(0, -20, 20); }
+  controls.update();
+};
+controls.target.set(0, -20, 20); controls.enableDamping = true; controls.minDistance = 60; controls.maxDistance = 1400; controls.maxPolarAngle = Math.PI * 0.49;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(-200, -260, 420); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -300, right: 300, top: 300, bottom: -300, near: 50, far: 1200}); scene.add(sun);
+function setBg() { const m = getComputedStyle(stage).backgroundColor.match(/[\d.]+/g); scene.background = m ? new THREE.Color(m[0] / 255, m[1] / 255, m[2] / 255) : new THREE.Color(0xfffaf2); }
+setBg(); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", setBg);
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
+const G = {}; let C = null;
+function geo(d) {
+  const g = new THREE.BufferGeometry(), v = new Int16Array(b64(d.v)), n = new Int8Array(b64(d.n));
+  const p = new Float32Array(v.length); for (let i = 0; i < v.length; i++) p[i] = v[i] / 100;
+  const nn = new Float32Array(n.length); for (let i = 0; i < n.length; i++) nn[i] = n[i] / 127;
+  g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nn, 3));
+  g.setIndex(new THREE.BufferAttribute(d.i32 ? new Uint32Array(b64(d.f)) : new Uint16Array(b64(d.f)), 1)); return g;
+}
+const MAT = {};
+const CLEARC = [0xd6eef5, 0x7cc8ee];   // 透明PLA・透明の水色PLA
+const clearOpt = c => CLEARC.includes(c) ? {transparent: true, opacity: 0.45, depthWrite: false, roughness: 0.15} : {};
+const mat = c => MAT[c] || (MAT[c] = new THREE.MeshStandardMaterial(Object.assign({color: c, roughness: 0.55, metalness: 0.02}, clearOpt(c))));
+const COL = {tile: 0xf1e6d2, H: 0x2ecc71, E0: 0xf1c40f, E1: 0xf1c40f, E2: 0xf1c40f, E3: 0xf1c40f, peg: 0xd9d2c7};
+const TCOL = {train: 0x2f7fc1, coaster: 0x16a085, cups: 0xf39c12, ferris: 0xc0392b, carousel: 0x8e44ad, ff: 0xff7043, flume: 0x0984e3, flyer: 0x6c5ce7, swing: 0xe84393, kart: 0x00b894, octo: 0xfd79a8, mono: 0x0097e6, crankclip: 0xe74c3c};
+const VC = {"ferris|Hpeg": "#ffffff", "ferris|f_fpeg1": "#ffffff", "ferris|f_fpeg-1": "#ffffff", "ff|Hpeg": "#ffffff", "ff|ffpeg0": "#ffffff", "ff|ffpeg1": "#ffffff", "flyer|Hpeg": "#ffffff", "swing|Hpeg": "#ffffff", "cups|Hpeg": "#ffffff", "flume|Hpeg": "#ffffff", "flume|lpeg0": "#ffffff", "flume|lpeg1": "#ffffff", "flume|lpeg2": "#ffffff", "flume|lpeg3": "#ffffff", "carousel|Hpeg": "#ffffff", "octo|Hpeg": "#ffffff", "coaster|Hpeg": "#ffffff", "crankclip|crank_peg": "#ffffff", "train|loco": "#d63031", "train|loco2": "#2f7fc1", "train|tender": "#d63031", "train|coach": "#f5c518", "ferris|f_riser": "#2f7fc1", "ferris|f_bevel_v": "#f5c518", "ferris|f_bevel_h": "#f5c518", "ferris|f_stand": "#ffffff", "ferris|f_cap": "#d63031", "ferris|f_gond0": "#d63031", "ferris|f_gond1": "#f5c518", "ferris|f_gond2": "#2ecc71", "ferris|f_gond3": "#2f7fc1", "ferris|f_gond4": "#d63031", "ferris|f_gond5": "#f5c518", "ff|cam": "#2f7fc1", "ff|rod": "#ffffff", "train|hill": "#2ecc71", "cups|cup0": "#d63031", "cups|cup1": "#f5c518", "cups|cup2": "#2f7fc1", "cups|cup3": "#2ecc71", "cups|flagpole": "#2f7fc1", "ferris|f_pinion": "#f5c518", "ferris|f_wheel": "#d6eef5", "ff|ff_tube": "#ffffff", "ff|ff_top": "#d63031", "ferris|E0": "#ffffff", "ferris|E1": "#ffffff", "ferris|E2": "#ffffff", "ferris|E3": "#ffffff", "ff|E0": "#f5c518", "ff|E1": "#f5c518", "ff|E2": "#f5c518", "ff|E3": "#f5c518", "flyer|E0": "#2f7fc1", "flyer|E1": "#2f7fc1", "flyer|E2": "#2f7fc1", "flyer|E3": "#2f7fc1", "swing|E0": "#f5c518", "swing|E1": "#f5c518", "swing|E2": "#f5c518", "swing|E3": "#f5c518", "cups|E0": "#ffffff", "cups|E1": "#ffffff", "cups|E2": "#ffffff", "cups|E3": "#ffffff", "flume|E0": "#2ecc71", "flume|E1": "#2ecc71", "flume|E2": "#2ecc71", "flume|E3": "#2ecc71", "carousel|E0": "#d63031", "carousel|E1": "#d63031", "carousel|E2": "#d63031", "carousel|E3": "#d63031", "octo|E0": "#f5c518", "octo|E1": "#f5c518", "octo|E2": "#f5c518", "octo|E3": "#f5c518", "kart|E0": "#d63031", "kart|E1": "#d63031", "kart|E2": "#d63031", "kart|E3": "#d63031", "coaster|E0": "#8e6e53", "coaster|E1": "#8e6e53", "coaster|E2": "#8e6e53", "coaster|E3": "#8e6e53", "train|E0": "#f5c518", "train|E1": "#f5c518", "train|E2": "#f5c518", "train|E3": "#f5c518", "mono|E0": "#ffffff", "mono|E1": "#ffffff", "mono|E2": "#ffffff", "mono|E3": "#ffffff", "ferris|Epeg0": "#ffffff", "ferris|Epeg1": "#ffffff", "ferris|Epeg2": "#ffffff", "ferris|Epeg3": "#ffffff", "ff|Epeg0": "#ffffff", "ff|Epeg1": "#ffffff", "ff|Epeg2": "#ffffff", "ff|Epeg3": "#ffffff", "flyer|Epeg0": "#ffffff", "flyer|Epeg1": "#ffffff", "flyer|Epeg2": "#ffffff", "flyer|Epeg3": "#ffffff", "swing|Epeg0": "#ffffff", "swing|Epeg1": "#ffffff", "swing|Epeg2": "#ffffff", "swing|Epeg3": "#ffffff", "cups|Epeg0": "#ffffff", "cups|Epeg1": "#ffffff", "cups|Epeg2": "#ffffff", "cups|Epeg3": "#ffffff", "flume|Epeg0": "#ffffff", "flume|Epeg1": "#ffffff", "flume|Epeg2": "#ffffff", "flume|Epeg3": "#ffffff", "carousel|Epeg0": "#ffffff", "carousel|Epeg1": "#ffffff", "carousel|Epeg2": "#ffffff", "carousel|Epeg3": "#ffffff", "octo|Epeg0": "#ffffff", "octo|Epeg1": "#ffffff", "octo|Epeg2": "#ffffff", "octo|Epeg3": "#ffffff", "kart|Epeg0": "#ffffff", "kart|Epeg1": "#ffffff", "kart|Epeg2": "#ffffff", "kart|Epeg3": "#ffffff", "coaster|Epeg0": "#ffffff", "coaster|Epeg1": "#ffffff", "coaster|Epeg2": "#ffffff", "coaster|Epeg3": "#ffffff", "train|Epeg0": "#ffffff", "train|Epeg1": "#ffffff", "train|Epeg2": "#ffffff", "train|Epeg3": "#ffffff", "mono|Epeg0": "#ffffff", "mono|Epeg1": "#ffffff", "mono|Epeg2": "#ffffff", "mono|Epeg3": "#ffffff", "ferris|H": "#2f7fc1", "ff|H": "#d63031", "flyer|H": "#f5c518", "swing|H": "#2ecc71", "cups|H": "#d63031", "flume|H": "#2f7fc1", "carousel|H": "#f5c518", "octo|H": "#2f7fc1", "kart|H": "#2ecc71", "coaster|H": "#f5c518", "train|H": "#8e6e53", "mono|H": "#2ecc71", "ferris|f_foot0": "#2f7fc1", "ferris|f_foot1": "#2f7fc1", "ferris|f_ppl0": "#f1e6d2", "ferris|f_ppl1": "#f1e6d2", "ferris|f_ppl2": "#f1e6d2", "ferris|f_ppl3": "#f1e6d2", "ferris|f_ppl4": "#f1e6d2", "ferris|f_ppl5": "#f1e6d2", "ferris|f_shaft": "#ffffff", "ferris|f_spacer": "#d63031", "ferris|tile": "#f1e6d2", "ff|tile": "#f1e6d2", "flyer|tile": "#f1e6d2", "swing|tile": "#f1e6d2", "cups|tile": "#f1e6d2", "flume|tile": "#f1e6d2", "carousel|tile": "#f1e6d2", "octo|tile": "#f1e6d2", "kart|tile": "#f1e6d2", "coaster|tile": "#f1e6d2", "train|tile": "#f1e6d2", "mono|tile": "#f1e6d2", "ff|ff_ppl0": "#f1e6d2", "ff|ff_ppl1": "#f1e6d2", "ff|ff_ppl2": "#f1e6d2", "ff|ff_ppl3": "#f1e6d2", "ff|ff_ppl4": "#f1e6d2", "ff|ff_ppl5": "#f1e6d2", "ff|ff_stand": "#ffffff", "ff|seat": "#f5c518", "flyer|ft_plane0": "#d63031", "flyer|ft_plane1": "#f5c518", "flyer|ft_plane2": "#2f7fc1", "flyer|ft_plane3": "#2ecc71", "flyer|ft_shaft": "#ffffff", "flyer|ft_top": "#2f7fc1", "flyer|ft_tower0": "#d63031", "flyer|ft_tower1": "#ffffff", "flyer|ft_tower2": "#d63031", "flyer|ft_tower3": "#ffffff", "swing|sw_pole": "#ffffff", "swing|sw_ppl0": "#f1e6d2", "swing|sw_ppl1": "#f1e6d2", "swing|sw_ppl2": "#f1e6d2", "swing|sw_ppl3": "#f1e6d2", "swing|sw_ppl4": "#f1e6d2", "swing|sw_ppl5": "#f1e6d2", "swing|sw_ppl6": "#f1e6d2", "swing|sw_ppl7": "#f1e6d2", "swing|sw_seat0": "#f5c518", "swing|sw_seat1": "#2f7fc1", "swing|sw_seat2": "#2ecc71", "swing|sw_seat3": "#ffffff", "swing|sw_seat4": "#f5c518", "swing|sw_seat5": "#2f7fc1", "swing|sw_seat6": "#2ecc71", "swing|sw_seat7": "#ffffff", "swing|sw_top": "#d63031", "cups|carrier": "#d6eef5", "cups|cup_ppl0": "#f1e6d2", "cups|cup_ppl1": "#f1e6d2", "cups|cup_ppl2": "#f1e6d2", "cups|cup_ppl3": "#f1e6d2", "cups|ring": "#f5c518", "flume|boat": "#8e6e53", "flume|fl_ppl": "#f1e6d2", "flume|rails": "#ffffff", "flume|slider": "#ffffff", "flume|trough": "#d6eef5", "flume|yoke": "#d6eef5", "coaster|yoke": "#ffffff", "carousel|horse0": "#ffffff", "carousel|horse1": "#2f7fc1", "carousel|horse2": "#2ecc71", "carousel|horse3": "#d63031", "carousel|horse4": "#f5c518", "carousel|horse5": "#ffffff", "carousel|platform": "#d6eef5", "carousel|riser": "#ffffff", "carousel|roof": "#d63031", "carousel|roof_st0": "#ffffff", "carousel|roof_st1": "#ffffff", "carousel|roof_st2": "#ffffff", "carousel|roof_st3": "#ffffff", "carousel|roof_st4": "#ffffff", "carousel|roof_st5": "#ffffff", "carousel|wave": "#ffffff", "octo|oc_arm0": "#d63031", "octo|oc_arm1": "#f5c518", "octo|oc_arm2": "#2f7fc1", "octo|oc_arm3": "#2ecc71", "octo|oc_arm4": "#d63031", "octo|oc_arm5": "#f5c518", "octo|oc_arm6": "#2f7fc1", "octo|oc_arm7": "#2ecc71", "octo|oc_hub": "#d6eef5", "octo|oc_ppl0": "#f1e6d2", "octo|oc_ppl1": "#f1e6d2", "octo|oc_ppl2": "#f1e6d2", "octo|oc_ppl3": "#f1e6d2", "octo|oc_ppl4": "#f1e6d2", "octo|oc_ppl5": "#f1e6d2", "octo|oc_ppl6": "#f1e6d2", "octo|oc_ppl7": "#f1e6d2", "octo|oc_wave": "#ffffff", "kart|Hpeg": "#ffffff", "kart|kart0": "#d63031", "kart|kart1": "#2f7fc1", "kart|kt_deck": "#2ecc71", "kart|kt_island": "#2ecc71", "kart|kt_ppl0": "#f1e6d2", "kart|kt_ppl1": "#f1e6d2", "kart|kt_road": "#8e6e53", "kart|lp_rotor": "#ffffff", "coaster|frame_h": "#d63031", "coaster|frame_l": "#d63031", "coaster|ship": "#8e6e53", "coaster|slider": "#ffffff", "coaster|vk_ppl0": "#f1e6d2", "coaster|vk_ppl1": "#f1e6d2", "coaster|vk_ppl2": "#f1e6d2", "coaster|vk_ppl3": "#f1e6d2", "coaster|vk_ppl4": "#f1e6d2", "train|hill_post": "#8e6e53", "train|turntable": "#ffffff", "mono|Hpeg": "#ffffff", "mono|lp_rotor": "#ffffff", "mono|mcar0": "#d63031", "mono|mcar1": "#2f7fc1", "mono|mn_fence": "#d63031", "mono|mn_ppl0": "#f1e6d2", "mono|mn_ppl1": "#f1e6d2", "mono|mn_rail_in": "#ffffff", "mono|mn_rail_out": "#ffffff", "mono|mn_trees": "#2ecc71", "crankclip|clip_plate": "#ffffff", "crankclip|crank": "#d63031"};
+function colorFor(tile, key) {
+  tile = String(tile).split("~")[0];
+  const k = key.replace(/^(base_|[a-z]+_)/, "");
+  const vc = VC[tile + "|" + k] || VC[tile + "|" + key];
+  if (vc) return parseInt(vc.slice(1), 16);
+  if (key.startsWith("base_")) return k.startsWith("E") && !k.startsWith("Epeg") ? 0xf1c40f : k === "H" ? 0x2ecc71 : k === "tile" ? 0xf1e6d2 : 0xd9d2c7;
+  if (/peg|post/.test(k)) return 0xd9d2c7;
+  const sp = {loco: 0x34495e, loco2: 0x34495e, tender: 0x2d3436, coach: 0xe67e22, hill: 0x6ab04c, turntable: 0x3498db,
+    ring: 0xf8a5c2, carrier: 0xf39c12, cup0: 0xffffff, cup1: 0x74b9ff, cup2: 0xffeaa7, cup3: 0x55efc4, horses: 0xfdf6e3, roof: 0x8e44ad,
+    f_stand: 0xb08d6e, f_wheel: 0xc0392b, f_riser: 0x3498db, f_bevel_v: 0x3498db, f_bevel_h: 0x3498db, f_pinion: 0xf1c40f, f_shaft: 0x95a5a6,
+    cam: 0x3498db, ff_stand: 0xb0bec5, ff_tube: 0xeceff1, ff_top: 0xf1c40f, seat: 0xff7043, rod: 0x95a5a6,
+    lp_rotor: 0x0984e3, mn_rail_in: 0x00a884, mn_rail_out: 0x00a884, mn_fence: 0xf9ca24, kt_island: 0x55efc4, mn_station: 0xff7675, mn_trees: 0x2ecc71, mcar0: 0xfdcb6e, mcar1: 0xe17055, ob_cam: 0x3498db, ob_house: 0x6d4c8f, ob_win: 0xfdcb6e, ghost0: 0xffffff, ghost1: 0xffffff, ghost2: 0xffffff, gface0: 0x2d3436, gface1: 0x2d3436, gface2: 0x2d3436, ft_shaft: 0x636e72, ft_tower: 0xdfe6e9, ft_top: 0x6c5ce7, sw_pole: 0xffeaa7, sw_top: 0xe84393, kt_rotor: 0x0984e3, kt_deck: 0x55efc4, kt_road: 0x636e72, kart0: 0xd63031, kart1: 0x0984e3, oc_hub: 0x6c5ce7, oc_wave: 0xffeaa7, oc_arm0: 0xfd79a8, oc_arm1: 0xfdcb6e, oc_arm2: 0x74b9ff, oc_arm3: 0x55efc4, oc_arm4: 0xa29bfe, oc_arm5: 0xff7675, oc_arm6: 0x81ecec, oc_arm7: 0xffeaa7, ship: 0xd35400, frame_h: 0x8e6e53, frame_l: 0x8e6e53, trough: 0x74b9ff, boat: 0xb5835a, yoke: 0x3498db, sun: 0xf1c40f, planet0: 0xf1c40f, planet1: 0xf1c40f, planet2: 0xf1c40f, planet3: 0xf1c40f, riser: 0x3498db, platform: 0xfdf6e3, wave: 0xf8a5c2, slider: 0x1abc9c, rails: 0x95a5a6, outer: 0xb08d6e, inner: 0xb08d6e, flagpole: 0xe2553f, track: 0xb08d6e, car: 0xe84393, crank: 0xe74c3c, clip_plate: 0xf1e6d2};
+  if (sp[k] !== undefined) return sp[k];
+  if (/^horse\d$/.test(k)) return [0xffffff, 0xffeaa7, 0x74b9ff, 0xfab1a0, 0xa29bfe, 0x55efc4][Number(k[5])];
+  if (k === "mcar0" || k === "mcar1") return [0xd63031, 0x2f7fc1][Number(k[4])];
+  if (tile === "flume" && k === "yoke") return 0x74b9ff;
+  if (tile === "carousel" && k === "roof") return 0xd63031;
+  if (k.startsWith("oc_arm")) return [0xd63031, 0xf39c12, 0xf5c518, 0x2ecc71, 0x74b9ff, 0x2f7fc1, 0x8e44ad, 0xf8a5c2][Number(k.slice(6)) % 8];
+  if (k.startsWith("ft_tower")) return [0xd63031, 0xf5c518, 0x2f7fc1, 0x2ecc71][Number(k.slice(8)) % 4];
+  if (/^cup\d$/.test(k)) return [0xd63031, 0x2f7fc1, 0xf5c518, 0x2ecc71][Number(k[3])];
+  if (k.startsWith("ft_plane")) return [0xd63031, 0x2f7fc1, 0xf5c518, 0x2ecc71][Number(k.slice(8)) % 4];
+  if (k.startsWith("f_gond")) return [0xd63031, 0xf39c12, 0xf5c518, 0x2ecc71, 0x2f7fc1, 0x8e44ad][Number(k.slice(6)) % 6];
+  return TCOL[tile] || 0x999999;
+}
+const TG = {};   // タイルごとのグループと動く部品
+window.LBL = {"ferris|Hpeg":"ペグ","ferris|f_fpeg1":"ペグ","ferris|f_fpeg-1":"ペグ","ff|Hpeg":"ペグ","ff|ffpeg0":"ペグ","ff|ffpeg1":"ペグ","flyer|Hpeg":"ペグ","swing|Hpeg":"ペグ","cups|Hpeg":"ペグ","flume|Hpeg":"ペグ","flume|lpeg0":"ペグ","flume|lpeg1":"ペグ","flume|lpeg2":"ペグ","flume|lpeg3":"ペグ","carousel|Hpeg":"ペグ","octo|Hpeg":"ペグ","coaster|Hpeg":"ペグ","crankclip|crank_peg":"ペグ","train|loco":"機関車","train|loco2":"機関車","train|tender":"炭水車","train|coach":"客車","flume|pad":"コースターの足","ferris|f_riser":"かさ歯車の台","ferris|f_bevel_v":"縦のかさ歯車","ferris|f_bevel_h":"横のかさ歯車","ferris|f_stand":"A字の柱","ferris|f_cap":"大車輪のふた","ferris|f_gond0":"ゴンドラ","ferris|f_gond1":"ゴンドラ","ferris|f_gond2":"ゴンドラ","ferris|f_gond3":"ゴンドラ","ferris|f_gond4":"ゴンドラ","ferris|f_gond5":"ゴンドラ","ff|cam":"坂のカム","ff|rod":"押し上げ棒","train|hill":"山（木の先を丸く）","cups|cup0":"カップ 遊星12歯（ふちを丸く）","cups|cup1":"カップ 遊星12歯（ふちを丸く）","cups|cup2":"カップ 遊星12歯（ふちを丸く）","cups|cup3":"カップ 遊星12歯（ふちを丸く）","cups|flagpole":"旗の柱（旗を丸く）","ferris|f_pinion":"観覧車 軸の12歯（ふちを丸く）","ferris|f_wheel":"観覧車 大車輪30歯（ふちを丸く）","ff|ff_tube":"フリーフォール 塔（ねじれたみぞ）","ff|ff_top":"フリーフォール てっぺん（先を丸く）","ferris|E0":"つなぐ15歯","ferris|E1":"つなぐ15歯","ferris|E2":"つなぐ15歯","ferris|E3":"つなぐ15歯","ff|E0":"つなぐ15歯","ff|E1":"つなぐ15歯","ff|E2":"つなぐ15歯","ff|E3":"つなぐ15歯","flyer|E0":"つなぐ15歯","flyer|E1":"つなぐ15歯","flyer|E2":"つなぐ15歯","flyer|E3":"つなぐ15歯","swing|E0":"つなぐ15歯","swing|E1":"つなぐ15歯","swing|E2":"つなぐ15歯","swing|E3":"つなぐ15歯","cups|E0":"つなぐ15歯","cups|E1":"つなぐ15歯","cups|E2":"つなぐ15歯","cups|E3":"つなぐ15歯","flume|E0":"つなぐ15歯","flume|E1":"つなぐ15歯","flume|E2":"つなぐ15歯","flume|E3":"つなぐ15歯","carousel|E0":"つなぐ15歯","carousel|E1":"つなぐ15歯","carousel|E2":"つなぐ15歯","carousel|E3":"つなぐ15歯","octo|E0":"つなぐ15歯","octo|E1":"つなぐ15歯","octo|E2":"つなぐ15歯","octo|E3":"つなぐ15歯","kart|E0":"つなぐ15歯","kart|E1":"つなぐ15歯","kart|E2":"つなぐ15歯","kart|E3":"つなぐ15歯","coaster|E0":"つなぐ15歯","coaster|E1":"つなぐ15歯","coaster|E2":"つなぐ15歯","coaster|E3":"つなぐ15歯","train|E0":"つなぐ15歯","train|E1":"つなぐ15歯","train|E2":"つなぐ15歯","train|E3":"つなぐ15歯","mono|E0":"つなぐ15歯","mono|E1":"つなぐ15歯","mono|E2":"つなぐ15歯","mono|E3":"つなぐ15歯","ferris|Epeg0":"15歯用ひくいペグ","ferris|Epeg1":"15歯用ひくいペグ","ferris|Epeg2":"15歯用ひくいペグ","ferris|Epeg3":"15歯用ひくいペグ","ff|Epeg0":"15歯用ひくいペグ","ff|Epeg1":"15歯用ひくいペグ","ff|Epeg2":"15歯用ひくいペグ","ff|Epeg3":"15歯用ひくいペグ","flyer|Epeg0":"15歯用ひくいペグ","flyer|Epeg1":"15歯用ひくいペグ","flyer|Epeg2":"15歯用ひくいペグ","flyer|Epeg3":"15歯用ひくいペグ","swing|Epeg0":"15歯用ひくいペグ","swing|Epeg1":"15歯用ひくいペグ","swing|Epeg2":"15歯用ひくいペグ","swing|Epeg3":"15歯用ひくいペグ","cups|Epeg0":"15歯用ひくいペグ","cups|Epeg1":"15歯用ひくいペグ","cups|Epeg2":"15歯用ひくいペグ","cups|Epeg3":"15歯用ひくいペグ","flume|Epeg0":"15歯用ひくいペグ","flume|Epeg1":"15歯用ひくいペグ","flume|Epeg2":"15歯用ひくいペグ","flume|Epeg3":"15歯用ひくいペグ","carousel|Epeg0":"15歯用ひくいペグ","carousel|Epeg1":"15歯用ひくいペグ","carousel|Epeg2":"15歯用ひくいペグ","carousel|Epeg3":"15歯用ひくいペグ","octo|Epeg0":"15歯用ひくいペグ","octo|Epeg1":"15歯用ひくいペグ","octo|Epeg2":"15歯用ひくいペグ","octo|Epeg3":"15歯用ひくいペグ","kart|Epeg0":"15歯用ひくいペグ","kart|Epeg1":"15歯用ひくいペグ","kart|Epeg2":"15歯用ひくいペグ","kart|Epeg3":"15歯用ひくいペグ","coaster|Epeg0":"15歯用ひくいペグ","coaster|Epeg1":"15歯用ひくいペグ","coaster|Epeg2":"15歯用ひくいペグ","coaster|Epeg3":"15歯用ひくいペグ","train|Epeg0":"15歯用ひくいペグ","train|Epeg1":"15歯用ひくいペグ","train|Epeg2":"15歯用ひくいペグ","train|Epeg3":"15歯用ひくいペグ","mono|Epeg0":"15歯用ひくいペグ","mono|Epeg1":"15歯用ひくいペグ","mono|Epeg2":"15歯用ひくいペグ","mono|Epeg3":"15歯用ひくいペグ","ferris|H":"まん中の21歯","ff|H":"まん中の21歯","flyer|H":"まん中の21歯","swing|H":"まん中の21歯","cups|H":"まん中の21歯","flume|H":"まん中の21歯","carousel|H":"まん中の21歯","octo|H":"まん中の21歯","kart|H":"まん中の21歯","coaster|H":"まん中の21歯","train|H":"まん中の21歯","mono|H":"まん中の21歯","ferris|f_foot0":"柱の足","ferris|f_foot1":"柱の足","ferris|f_ppl0":"ゴンドラの人（2人・板つき）","ferris|f_ppl1":"ゴンドラの人（2人・板つき）","ferris|f_ppl2":"ゴンドラの人（2人・板つき）","ferris|f_ppl3":"ゴンドラの人（2人・板つき）","ferris|f_ppl4":"ゴンドラの人（2人・板つき）","ferris|f_ppl5":"ゴンドラの人（2人・板つき）","ferris|f_shaft":"D形の軸","ferris|f_spacer":"すきま用の輪","ferris|tile":"はめこみボード","ff|tile":"はめこみボード","flyer|tile":"はめこみボード","swing|tile":"はめこみボード","cups|tile":"はめこみボード","flume|tile":"はめこみボード","carousel|tile":"はめこみボード","octo|tile":"はめこみボード","kart|tile":"はめこみボード","coaster|tile":"はめこみボード","train|tile":"はめこみボード","mono|tile":"はめこみボード","ff|ff_ppl0":"フリーフォールの人（ピンつき）","ff|ff_ppl1":"フリーフォールの人（ピンつき）","ff|ff_ppl2":"フリーフォールの人（ピンつき）","ff|ff_ppl3":"フリーフォールの人（ピンつき）","ff|ff_ppl4":"フリーフォールの人（ピンつき）","ff|ff_ppl5":"フリーフォールの人（ピンつき）","ff|ff_stand":"台","ff|seat":"座席の輪（人の穴つき）","flyer|ft_plane0":"飛行機（受け口つき）","flyer|ft_plane1":"飛行機（受け口つき）","flyer|ft_plane2":"飛行機（受け口つき）","flyer|ft_plane3":"飛行機（受け口つき）","flyer|ft_shaft":"回る軸","flyer|ft_top":"てっぺん（うで・つり棒）","flyer|ft_tower0":"塔 1段目（台と足つき）","flyer|ft_tower1":"塔 2段目","flyer|ft_tower2":"塔 3段目","flyer|ft_tower3":"塔 4段目","swing|sw_pole":"回る柱","swing|sw_ppl0":"ブランコの人（ピンつき）","swing|sw_ppl1":"ブランコの人（ピンつき）","swing|sw_ppl2":"ブランコの人（ピンつき）","swing|sw_ppl3":"ブランコの人（ピンつき）","swing|sw_ppl4":"ブランコの人（ピンつき）","swing|sw_ppl5":"ブランコの人（ピンつき）","swing|sw_ppl6":"ブランコの人（ピンつき）","swing|sw_ppl7":"ブランコの人（ピンつき）","swing|sw_seat0":"座席とくさり（ピンつき）","swing|sw_seat1":"座席とくさり（ピンつき）","swing|sw_seat2":"座席とくさり（ピンつき）","swing|sw_seat3":"座席とくさり（ピンつき）","swing|sw_seat4":"座席とくさり（ピンつき）","swing|sw_seat5":"座席とくさり（ピンつき）","swing|sw_seat6":"座席とくさり（ピンつき）","swing|sw_seat7":"座席とくさり（ピンつき）","swing|sw_top":"かさ（座席の穴つき）","cups|carrier":"台","cups|cup_ppl0":"カップの人（2人・板つき）","cups|cup_ppl1":"カップの人（2人・板つき）","cups|cup_ppl2":"カップの人（2人・板つき）","cups|cup_ppl3":"カップの人（2人・板つき）","cups|ring":"内歯車36歯","flume|boat":"丸太のボート","flume|fl_ppl":"ボートの人（3人・ピン2本）","flume|rails":"板のレール","flume|slider":"すべる板と柱","flume|trough":"水路","flume|yoke":"回す板","coaster|yoke":"回す板","carousel|horse0":"馬と棒","carousel|horse1":"馬と棒","carousel|horse2":"馬と棒","carousel|horse3":"馬と棒","carousel|horse4":"馬と棒","carousel|horse5":"馬と棒","carousel|platform":"回る台","carousel|riser":"台を上げる柱","carousel|roof":"屋根（赤）","carousel|roof_st0":"屋根の白いしま（はめこみ）","carousel|roof_st1":"屋根の白いしま（はめこみ）","carousel|roof_st2":"屋根の白いしま（はめこみ）","carousel|roof_st3":"屋根の白いしま（はめこみ）","carousel|roof_st4":"屋根の白いしま（はめこみ）","carousel|roof_st5":"屋根の白いしま（はめこみ）","carousel|wave":"止まった波の輪","octo|oc_arm0":"うで","octo|oc_arm1":"うで","octo|oc_arm2":"うで","octo|oc_arm3":"うで","octo|oc_arm4":"うで","octo|oc_arm5":"うで","octo|oc_arm6":"うで","octo|oc_arm7":"うで","octo|oc_hub":"まん中","octo|oc_ppl0":"オクトパスの人（2人・ピンつき）","octo|oc_ppl1":"オクトパスの人（2人・ピンつき）","octo|oc_ppl2":"オクトパスの人（2人・ピンつき）","octo|oc_ppl3":"オクトパスの人（2人・ピンつき）","octo|oc_ppl4":"オクトパスの人（2人・ピンつき）","octo|oc_ppl5":"オクトパスの人（2人・ピンつき）","octo|oc_ppl6":"オクトパスの人（2人・ピンつき）","octo|oc_ppl7":"オクトパスの人（2人・ピンつき）","octo|oc_wave":"止まった波の輪","kart|Hpeg":"まん中の長いペグ","kart|kart0":"カート","kart|kart1":"カート","kart|kt_deck":"外の台","kart|kt_island":"まん中の島","kart|kt_ppl0":"カートの運転手（ピンつき）","kart|kt_ppl1":"カートの運転手（ピンつき）","kart|kt_road":"道","kart|lp_rotor":"回る腕","coaster|axle":"船の軸（片がわに つば）","coaster|axle_cap":"軸の つば（おしこみ）","coaster|frame_h":"A字の柱とレール（左右同じ形）","coaster|frame_l":"A字の柱とレール（左右同じ形）","coaster|ship":"船","coaster|slider":"すべる板と柱","coaster|vk_ppl0":"バイキングの人（2人・ピンつき）","coaster|vk_ppl1":"バイキングの人（2人・ピンつき）","coaster|vk_ppl2":"バイキングの人（2人・ピンつき）","coaster|vk_ppl3":"バイキングの人（2人・ピンつき）","coaster|vk_ppl4":"バイキングの人（2人・ピンつき）","train|hill_post":"山の柱","train|turntable":"円い台","mono|Hpeg":"まん中の長いペグ","mono|lp_rotor":"回る腕","mono|mcar0":"自転車","mono|mcar1":"自転車","mono|mn_fence":"手すり","mono|mn_ppl0":"自転車をこぐ人（ピンつき）","mono|mn_ppl1":"自転車をこぐ人（ピンつき）","mono|mn_rail_in":"内がわのレール","mono|mn_rail_out":"外がわのレールと柱","mono|mn_trees":"木","crankclip|clip_plate":"クリップ","crankclip|crank":"ハンドル付き15歯"};
+window.ASM = window.ASM || {};
+function buildTile(name) {
+  const g = new THREE.Group(), mv = [];
+  for (const [key, mo] of C.tiles[name]) {
+    const m = new THREE.Mesh(G[key], mat(colorFor(name, key))); m.userData.key = key; m.castShadow = !key.endsWith("tile") && key !== "crankclip_clip_plate"; m.receiveShadow = true;
+    const w = new THREE.Group(); w.add(m); g.add(w); mv.push([w, mo]);
+    G[key].computeBoundingBox(); (ASM[name] = ASM[name] || []).push({m, key, z: G[key].boundingBox.min.z});
+    if (key.endsWith("base_tile")) TG[name + "_base"] = m;
+  }
+  scene.add(g); TG[name] = {g, mv};
+}
+let mark = null;
+placeTiles = () => {
+  for (const n in C.tiles) if (n !== "crankclip" && TG[n]) TG[n].g.visible = order.includes(n);
+  order.forEach((n, i) => TG[n] && TG[n].g.position.set(POS[i][0], POS[i][1], 0));
+  if (TG.crankclip) TG.crankclip.g.visible = order.length > 0;
+  applyOnlyMoving();
+  if (TG.crankclip && order.length) { TG.crankclip.g.position.set(POS[crk.i][0], POS[crk.i][1], 0); TG.crankclip.g.rotation.z = crk.k * Math.PI / 2; }
+};
+highlight = () => {
+  if (!mark) return;
+  if (sel < 0) { mark.visible = false; return; }
+  mark.visible = true; mark.position.set(POS[sel][0], POS[sel][1], 0.6);
+};
+// ---- 角度
+const MA = (zA, aA, zB, beta) => beta + Math.PI + (Math.PI - zA * (aA - beta)) / zB;
+function solve(th) {
+  const aH = new Array(POS.length).fill(null), aE = [];
+  const I = crk.i, cr = crankCenter(), e3 = [POS[I][0] + C.E[crk.k][0], POS[I][1] + C.E[crk.k][1]];
+  const ae = MA(C.EZ, th, C.EZ, Math.atan2(e3[1] - cr[1], e3[0] - cr[0]));
+  aH[I] = MA(C.EZ, ae, C.HZ, Math.atan2(POS[I][1] - e3[1], POS[I][0] - e3[0]));
+  const q = [I], D4 = [[153, 0], [0, 153], [-153, 0], [0, -153]];
+  while (q.length) {
+    const t = q.shift(), es = C.E.map(e => MA(C.HZ, aH[t], C.EZ, Math.atan2(e[1], e[0]))); aE[t] = es;
+    D4.forEach(([dx, dy], k) => {
+      const n = POS.findIndex(p => Math.abs(p[0] - POS[t][0] - dx) < 1 && Math.abs(p[1] - POS[t][1] - dy) < 1);
+      if (n < 0 || aH[n] !== null) return;
+      const kk = (k + 2) % 4, pA = [POS[t][0] + C.E[k][0], POS[t][1] + C.E[k][1]], pB = [POS[n][0] + C.E[kk][0], POS[n][1] + C.E[kk][1]];
+      const aB = MA(C.EZ, es[k], C.EZ, Math.atan2(pB[1] - pA[1], pB[0] - pA[0]));
+      aH[n] = MA(C.EZ, aB, C.HZ, Math.atan2(POS[n][1] - pB[1], POS[n][0] - pB[0])); q.push(n);
+    });
+  }
+  // ハンドルと つながっていない ボードは 止まったまま
+  window.CONN = aH.map(a => a !== null);
+  for (let t = 0; t < POS.length; t++) if (aH[t] === null) { aH[t] = REST[String(order[t]).split("~")[0]] || 0; aE[t] = C.E.map(e => MA(C.HZ, aH[t], C.EZ, Math.atan2(e[1], e[0]))); }
+  return {aH, aE};
+}
+const ffh = p => { p = ((p % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return p < C.ffRise ? C.ffL * p / C.ffRise : C.ffL * (1 - (p - C.ffRise) / (2 * Math.PI - C.ffRise)); };
+const ctz = u => { u = Math.abs(u); const V = C.ct; return u >= V.X ? V.hi : V.lo + (V.hi - V.lo) * (1 - Math.cos(Math.PI * u / V.X)) / 2; };
+const tmpM = new THREE.Matrix4(), tA = new THREE.Matrix4(), tB = new THREE.Matrix4();
+function poseTile(name, aH, aE, th) {
+  const T = TG[name]; if (!T) return;
+  for (const [w, mo] of T.mv) {
+    w.position.set(0, 0, 0); w.rotation.set(0, 0, 0); w.matrixAutoUpdate = true;
+    if (mo === "H") w.rotation.z = aH;
+    else if (/^E\d$/.test(mo)) { const k = Number(mo[1]), c = C.E[k]; rotAbout(w, aE[k], c); }
+    else if (mo.startsWith("planet")) { const k = Number(mo[6]), psi = aH + Math.PI / 4 + k * Math.PI / 2; w.position.set(C.orb * Math.cos(psi), C.orb * Math.sin(psi), 0); w.rotation.z = -2 * psi; }
+    else if (mo === "fshaft" || mo === "fwheel" || mo.startsWith("gond")) {
+      const [sg, phh, phw] = C.ferPh, b = sg * (aH - C.ferR) + phh, wv = -b * 12 / 30 + phw;
+      tA.makeRotationZ(C.ferR);
+      if (mo === "fshaft") tB.makeTranslation(0, 0, C.shH).multiply(new THREE.Matrix4().makeRotationX(b));
+      else if (mo === "fwheel") tB.makeTranslation(0, 0, C.wheelZ).multiply(new THREE.Matrix4().makeRotationX(wv));
+      else { const k = Number(mo.slice(4)), an = 2 * Math.PI * k / C.gondN, y = C.gondR * Math.sin(an), z = -C.gondR * Math.cos(an);
+             tB.makeTranslation(0, y * Math.cos(wv) - z * Math.sin(wv), C.wheelZ + y * Math.sin(wv) + z * Math.cos(wv)); }
+      tmpM.copy(tA).multiply(tB).multiply(new THREE.Matrix4().makeRotationZ(-C.ferR));
+      w.matrixAutoUpdate = false; w.matrix.copy(tmpM); w.updateMatrixWorld(true);
+    }
+    else if (mo === "ffrod" || mo === "ffseat") {
+      let hm = 0; for (let k = 0; k < 9; k++) hm = Math.max(hm, ffh(C.ffRot - aH - 0.17 + 0.34 * k / 8));
+      w.position.z = C.ffBase + hm + 0.05 + (mo === "ffseat" ? C.ffRodL + 0.1 : 0);
+    }
+    else if (mo === "ffseat2") {
+      let hm = 0; for (let k = 0; k < 9; k++) hm = Math.max(hm, ffh(C.ffRot - aH - 0.17 + 0.34 * k / 8));
+      rotAbout(w, C.ffTw * Math.min(1, Math.max(0, hm / C.ffL)), C.ffAx);
+      w.position.z = C.ffBase + hm + 0.05 + C.ffRodL + 0.1;
+    }
+    else if (mo.startsWith("horse")) {
+      const k = Number(mo.slice(5)), a = 2 * Math.PI * k / C.poleN, wz = t => C.wave[0] + C.wave[1] * Math.cos(C.wave[2] * t);
+      w.rotation.z = aH; w.position.z = wz(a + aH) - wz(a);
+    }
+    else if (mo.startsWith("ghost")) {
+      const a = C.obAng[Number(mo[5])], cam = p => { const d = ((p + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return Math.abs(d) >= C.ob[2] / 2 ? C.ob[0] : C.ob[0] + C.ob[1] * (1 + Math.cos(2 * Math.PI * d / C.ob[2])) / 2; };
+      w.position.z = cam(a - aH) - cam(a);
+    }
+    else if (mo.startsWith("kart") || mo.startsWith("mcar")) {
+      const phi = aH + Number(mo[4]) * Math.PI, u = ((phi / (2 * Math.PI)) % 1 + 1) % 1 * 360, i = Math.floor(u) % 360, j = (i + 1) % 360, f = u - Math.floor(u);
+      const A = C.ktTab[i], B = C.ktTab[j]; let dh = B[2] - A[2]; dh = (dh + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+      w.position.set(A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, mo[0] === "k" ? C.ktZ : C.mnZ); w.rotation.z = A[2] + dh * f;
+    }
+    else if (mo.startsWith("octo")) {
+      const k = Number(mo[4]), a = 2 * Math.PI * k / C.ocN + Math.PI / 8, th = a + aH, u = ((th / (2 * Math.PI)) % 1 + 1) % 1 * 360, i = Math.floor(u) % 360, f = u - Math.floor(u);
+      const al = C.ocTab[i] * (1 - f) + C.ocTab[(i + 1) % 360] * f, px = C.ocPiv[0] * Math.cos(a), py = C.ocPiv[0] * Math.sin(a), pz = C.ocPiv[1];
+      tmpM.makeRotationZ(aH).multiply(tA.makeTranslation(px, py, pz)).multiply(tB.makeRotationAxis(new THREE.Vector3(-Math.sin(a), Math.cos(a), 0), -al)).multiply(new THREE.Matrix4().makeTranslation(-px, -py, -pz));
+      w.matrixAutoUpdate = false; w.matrix.copy(tmpM); w.updateMatrixWorld(true);
+    }
+    else if (mo === "ship") {
+      const s = C.vkR * Math.cos(aH - Math.PI / 4), th = Math.atan2(s, C.leverD);
+      tmpM.makeTranslation(0, 0, C.zp).multiply(tA.makeRotationAxis(new THREE.Vector3(-Math.SQRT1_2, Math.SQRT1_2, 0), -th)).multiply(tB.makeTranslation(0, 0, -C.zp));
+      w.matrixAutoUpdate = false; w.matrix.copy(tmpM); w.updateMatrixWorld(true);
+    }
+    else if (mo === "fcar") {
+      const s = C.vkR * Math.cos(aH - Math.PI / 4), t = (s / C.vkR + 1) * 40, i = Math.min(79, Math.floor(t)), f = t - i;
+      const cz = C.fcarTab[i][0] * (1 - f) + C.fcarTab[i + 1][0] * f, cth = C.fcarTab[i][1] * (1 - f) + C.fcarTab[i + 1][1] * f;
+      tmpM.makeRotationZ(Math.PI / 4).multiply(tA.makeTranslation(s, 0, cz)).multiply(tB.makeRotationY(-cth));
+      w.matrixAutoUpdate = false; w.matrix.copy(tmpM); w.updateMatrixWorld(true);
+    }
+    else if (mo === "sun") w.rotation.z = C.speed * aH + C.sunPh;
+    else if (mo === "slider3" || mo === "car3") {
+      const s = C.ykR * Math.cos(C.speed * aH + C.sunPh - Math.PI / 4);
+      if (mo === "slider3") w.position.set(s / Math.SQRT2, s / Math.SQRT2, 0);
+      else {
+        const t = (s / C.ykR + 1) * 40, i = Math.min(79, Math.floor(t)), f = t - i;
+        const cz = C.carTab[i][0] * (1 - f) + C.carTab[i + 1][0] * f, cth = C.carTab[i][1] * (1 - f) + C.carTab[i + 1][1] * f;
+        tmpM.makeRotationZ(Math.PI / 4).multiply(tA.makeTranslation(s, 0, cz)).multiply(tB.makeRotationY(-cth));
+        w.matrixAutoUpdate = false; w.matrix.copy(tmpM); w.updateMatrixWorld(true);
+      }
+    }
+    else if (mo === "car2") {
+      const s = C.ykR * Math.cos(aH - Math.PI / 4), t = (s / C.ykR + 1) * 40, i = Math.min(79, Math.floor(t)), f = t - i;
+      const cz = C.carTab[i][0] * (1 - f) + C.carTab[i + 1][0] * f, cth = C.carTab[i][1] * (1 - f) + C.carTab[i + 1][1] * f;
+      tmpM.makeRotationZ(Math.PI / 4).multiply(tA.makeTranslation(s, 0, cz)).multiply(tB.makeRotationY(-cth));
+      w.matrixAutoUpdate = false; w.matrix.copy(tmpM); w.updateMatrixWorld(true);
+    }
+    else if (mo === "slider" || mo === "slider2" || mo === "car") {
+      const s = C.ykR * Math.cos(aH - Math.PI / 4); w.position.set(s / Math.SQRT2, s / Math.SQRT2, mo === "car" ? ctz(s) : 0);
+    }
+    else if (mo === "crank") rotAbout(w, th - crk.k * Math.PI / 2, [C.crX, 0]);
+  }
+}
+function rotAbout(w, a, c) { w.position.set(c[0] - (c[0] * Math.cos(a) - c[1] * Math.sin(a)), c[1] - (c[0] * Math.sin(a) + c[1] * Math.cos(a)), 0); w.rotation.z = a; }
+let th = 0, playing = false, dir = 1, last = performance.now();
+function pose() {
+  if (!order.length) return;
+  const {aH, aE} = solve(th);
+  order.forEach((n, i) => poseTile(n, aH[i], aE[i], th));
+  poseTile("crankclip", 0, [0, 0, 0, 0], th);
+}
+function size() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = Math.min(80, 36 / Math.min(1, w / h / 1.2)); camera.updateProjectionMatrix(); }
+new ResizeObserver(size).observe(stage);
+function loop(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  if (playing && C) th += dir * dt * Number(document.getElementById("spd").value);
+  if (C) { pose(); syncDial(); if (window.asmTick) window.asmTick(t); }
+  controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop);
+}
+// ---- 手で回す・タイルを選ぶ
+
+function handTurn(d) { if (playing) { playing = false; syncPlay(); } th += d; }
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hitP = new THREE.Vector3(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -12);
+function toNdc(e) { const r = renderer.domElement.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera); }
+const crankCenter = () => { const a = crk.k * Math.PI / 2; return [POS[crk.i][0] + C.crX * Math.cos(a), POS[crk.i][1] + C.crX * Math.sin(a)]; };
+const angAt = c => ray.ray.intersectPlane(plane, hitP) ? Math.atan2(hitP.y - c[1], hitP.x - c[0]) : null;
+
+let grab = null, down = null;
+const crankMesh = () => TG.crankclip.mv.find(([w, mo]) => mo === "crank")[0];
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (!C) return; toNdc(e); down = {x: e.clientX, y: e.clientY};
+  if (!ray.intersectObject(crankMesh(), true).length) return;
+  const a = angAt(crankCenter()); if (a === null) return;
+  grab = {a}; controls.enabled = false; renderer.domElement.setPointerCapture(e.pointerId); e.stopImmediatePropagation(); e.preventDefault();
+}, {capture: true});
+renderer.domElement.addEventListener("pointermove", e => {
+  if (!grab) return; toNdc(e); const a = angAt(crankCenter()); if (a === null) return;
+  let d = a - grab.a; d = Math.atan2(Math.sin(d), Math.cos(d)); grab.a = a; handTurn(d); e.stopImmediatePropagation();
+}, {capture: true});
+renderer.domElement.addEventListener("pointerup", e => {
+  if (grab) { grab = null; controls.enabled = true; e.stopImmediatePropagation(); return; }
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || !C) return;
+  toNdc(e); const p = new THREE.Vector3();
+  if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), p)) return;
+  const si = SLOT.findIndex(q => Math.abs(p.x - q[0]) < 76.5 && Math.abs(p.y - q[1]) < 76.5);
+  if (si >= 0) clickSlot(si);
+}, {capture: true});
+
+const HANDO = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20fill%3D%22%235a3e2b%22%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%229%22%20y%3D%223%22%20width%3D%224%22%20height%3D%2219%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%2213%22%20y%3D%222%22%20width%3D%224%22%20height%3D%2220%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%2217%22%20y%3D%223%22%20width%3D%224%22%20height%3D%2219%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%2221%22%20y%3D%225%22%20width%3D%224%22%20height%3D%2217%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%223%22%20y%3D%2213%22%20width%3D%229%22%20height%3D%224.5%22%20rx%3D%222.2%22%20transform%3D%22rotate%2840%207.5%2015%29%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%228%22%20y%3D%2214%22%20width%3D%2218%22%20height%3D%2214%22%20rx%3D%226%22/%3E%3C/g%3E%3Cg%20fill%3D%22%23f1e6d2%22%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%224%22%20height%3D%2219%22%20rx%3D%222%22/%3E%3Crect%20x%3D%2213%22%20y%3D%222%22%20width%3D%224%22%20height%3D%2220%22%20rx%3D%222%22/%3E%3Crect%20x%3D%2217%22%20y%3D%223%22%20width%3D%224%22%20height%3D%2219%22%20rx%3D%222%22/%3E%3Crect%20x%3D%2221%22%20y%3D%225%22%20width%3D%224%22%20height%3D%2217%22%20rx%3D%222%22/%3E%3Crect%20x%3D%223%22%20y%3D%2213%22%20width%3D%229%22%20height%3D%224.5%22%20rx%3D%222.2%22%20transform%3D%22rotate%2840%207.5%2015%29%22/%3E%3Crect%20x%3D%228%22%20y%3D%2214%22%20width%3D%2218%22%20height%3D%2214%22%20rx%3D%226%22/%3E%3C/g%3E%3Cg%20stroke%3D%22%23a8957a%22%20stroke-width%3D%221%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M13%207%20V17%20M17%207%20V17%20M21%208%20V17%22/%3E%3C/g%3E%3C/svg%3E") 16 16, grab', HANDC = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20fill%3D%22%235a3e2b%22%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%229%22%20y%3D%229%22%20width%3D%224%22%20height%3D%2213%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%2213%22%20y%3D%228%22%20width%3D%224%22%20height%3D%2214%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%2217%22%20y%3D%229%22%20width%3D%224%22%20height%3D%2213%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%2221%22%20y%3D%2211%22%20width%3D%224%22%20height%3D%2211%22%20rx%3D%222%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%223%22%20y%3D%2213%22%20width%3D%229%22%20height%3D%224.5%22%20rx%3D%222.2%22%20transform%3D%22rotate%2840%207.5%2015%29%22/%3E%3Crect%20stroke%3D%22%235a3e2b%22%20stroke-width%3D%223%22%20x%3D%228%22%20y%3D%2214%22%20width%3D%2218%22%20height%3D%2214%22%20rx%3D%226%22/%3E%3C/g%3E%3Cg%20fill%3D%22%23f1e6d2%22%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%224%22%20height%3D%2213%22%20rx%3D%222%22/%3E%3Crect%20x%3D%2213%22%20y%3D%228%22%20width%3D%224%22%20height%3D%2214%22%20rx%3D%222%22/%3E%3Crect%20x%3D%2217%22%20y%3D%229%22%20width%3D%224%22%20height%3D%2213%22%20rx%3D%222%22/%3E%3Crect%20x%3D%2221%22%20y%3D%2211%22%20width%3D%224%22%20height%3D%2211%22%20rx%3D%222%22/%3E%3Crect%20x%3D%223%22%20y%3D%2213%22%20width%3D%229%22%20height%3D%224.5%22%20rx%3D%222.2%22%20transform%3D%22rotate%2840%207.5%2015%29%22/%3E%3Crect%20x%3D%228%22%20y%3D%2214%22%20width%3D%2218%22%20height%3D%2214%22%20rx%3D%226%22/%3E%3C/g%3E%3Cg%20stroke%3D%22%23a8957a%22%20stroke-width%3D%221%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M13%2013%20V17%20M17%2013%20V17%20M21%2014%20V17%22/%3E%3C/g%3E%3C/svg%3E") 16 16, grabbing';
+renderer.domElement.addEventListener("pointermove", e => { if (!C || !TG.crankclip) return; if (grab) { renderer.domElement.style.cursor = HANDC; return; } toNdc(e); renderer.domElement.style.cursor = ray.intersectObject(crankMesh(), true).length ? HANDO : ""; });
+const dial = document.getElementById("dial"), dialArm = document.getElementById("dialArm"); let dgrab = null;
+const dAng = e => { const r = dial.getBoundingClientRect(); return Math.atan2(-(e.clientY - r.top - r.height / 2), e.clientX - r.left - r.width / 2); };
+dial.addEventListener("pointerdown", e => { dgrab = dAng(e); dial.setPointerCapture(e.pointerId); e.preventDefault(); });
+dial.addEventListener("pointermove", e => { if (dgrab === null) return; const a = dAng(e); let d = a - dgrab; d = Math.atan2(Math.sin(d), Math.cos(d)); dgrab = a; handTurn(d); });
+dial.addEventListener("pointerup", () => { dgrab = null; }); dial.addEventListener("pointercancel", () => { dgrab = null; });
+dial.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowUp") { handTurn(Math.PI / 12); e.preventDefault(); } if (e.key === "ArrowLeft" || e.key === "ArrowDown") { handTurn(-Math.PI / 12); e.preventDefault(); } });
+function syncDial() { const deg = ((th * 180 / Math.PI) % 360 + 360) % 360; dialArm.setAttribute("transform", `rotate(${-deg} 50 50)`); dial.setAttribute("aria-valuenow", Math.round(deg)); }
+const playBtn = document.getElementById("play"), syncPlay = () => playBtn.textContent = playing ? "とまる" : "うごく";
+playBtn.addEventListener("click", () => { playing = !playing; syncPlay(); });
+const revBtn = document.getElementById("rev");
+const syncRev = () => { const on = dir < 0; revBtn.setAttribute("aria-pressed", on ? "true" : "false"); revBtn.textContent = on ? "◀ ぎゃく" : "ぎゃく"; };
+window.syncRev = syncRev; syncRev();
+revBtn.addEventListener("click", () => { dir = -dir; syncRev(); });
+
+document.getElementById("mvcrank").addEventListener("click", () => {
+  if (!FREE.length) return; const j = FREE.findIndex(f => f.i === crk.i && f.k === crk.k); const f = FREE[(j + 1) % FREE.length];
+  crk = {i: f.i, k: f.k, k0: f.k}; crkName = order[f.i]; placeTiles(); drawUI(); });
+const onlyMv = {checked: false};
+applyOnlyMoving = () => { for (const n in TG) if (TG[n].mv) for (const [w, mo] of TG[n].mv) { const m = w.children[0]; w.visible = !(onlyMv.checked && mo === "static" && !/base_tile$|clip_plate$/.test(m.userData.key || "")); } };
+// 置いた ボードが ちょうど 入るように カメラを 合わせる（向きは そのまま）
+window.fitBoards = () => {
+  const pts = POS.concat(CANDS().map(t => SLOT[t]), [SLOT[selSlot]]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const wx = Math.max(620, Math.max(...xs) - Math.min(...xs) + 170), wy = Math.max(470, Math.max(...ys) - Math.min(...ys) + 170);
+  const asp = Math.max(0.3, stage.clientWidth / Math.max(1, stage.clientHeight)), v = camera.fov * Math.PI / 180, h = 2 * Math.atan(Math.tan(v / 2) * asp);
+  const dist = Math.max(wx / 2 / Math.tan(h / 2), wy * 0.75 / 2 / Math.tan(v / 2)) * 1.12;
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  controls.target.set(cx, cy, 25); camera.position.copy(controls.target).addScaledVector(dir, dist); controls.update();
+};
+window.ensureTile = id => { if (!C || TG[id]) return; C.tiles[id] = C.tiles[BASE(id)]; buildTile(id); };
+// えらんだ マスの しるし
+let ghosts = [];
+window.markSlot = () => { if (!mark) return; const p = SLOT[selSlot]; mark.visible = userPicked; mark.position.set(p[0], p[1], 0.6);
+  const cs = CANDS(); ghosts.forEach((g, s0) => { g.visible = !(userPicked && s0 === selSlot) && cs.includes(s0); }); };
+syncPlay(); syncRev();
+fetch("meshes.json").then(r => r.json()).then(d => {
+  C = d._cfg; for (const k in d) if (k !== "_cfg") G[k] = geo(d[k]);
+  for (const n in C.tiles) buildTile(n);
+  mark = new THREE.Mesh(new THREE.RingGeometry(100, 107.5, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({color: 0xe2553f})); scene.add(mark);
+  const gq = 72, gGeo = new THREE.BufferGeometry().setFromPoints([[-gq,-gq],[gq,-gq],[gq,gq],[-gq,gq],[-gq,-gq]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+  const gMat = new THREE.LineDashedMaterial({color: 0xa8957a, dashSize: 9, gapSize: 7, transparent: true, opacity: 0.55});
+  ghosts = SLOT.map(p => { const g = new THREE.Line(gGeo, gMat); g.computeLineDistances(); g.position.set(p[0], p[1], 0.5); g.visible = false; scene.add(g); return g; });
+  camera.position.set(60, -760, 620); controls.target.set(0, 0, 20); controls.update();
+  relayout(); window.markSlot(); document.getElementById("loading").style.display = "none";
+}).catch(() => { document.getElementById("loading").textContent = "データを よみこめませんでした"; });
+let lastSig = ""; setInterval(() => { const sig = (window.CONN || []).join(); if (sig !== lastSig) { lastSig = sig; drawUI(); } }, 400);
+size(); requestAnimationFrame(loop);
+}
+drawUI();
+</script>
+</body>
+</html>
